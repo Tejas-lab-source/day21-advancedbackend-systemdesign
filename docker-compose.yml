@@ -43,6 +43,10 @@ services:
   gateway:
     <<: *service
     command: ["node", "src/gateway/main.ts"]
+    depends_on:
+      redis: { condition: service_healthy }
+      api-1: { condition: service_healthy }
+      api-2: { condition: service_healthy }
     environment:
       <<: *env
       SERVICE_NAME: gateway
