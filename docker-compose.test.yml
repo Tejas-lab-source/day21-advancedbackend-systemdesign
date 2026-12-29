@@ -1,0 +1,31 @@
+# Runs all tests with a real PostgreSQL, RabbitMQ and Redis:
+# docker compose -f docker-compose.test.yml run --build --rm tests
+name: day21-tests
+
+services:
+  tests:
+    build: { context: ., target: tests }
+    environment:
+      SERVICE_NAME: test
+      DATABASE_URL: postgres://demo:local-demo-only@postgres:5432/platform
+      RABBITMQ_URL: amqp://demo:local-demo-only@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+      FAKE_MODEL_MS: 100
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  # No volumes: every run starts with empty data.
+  postgres:
+    image: postgres:18.7-alpine
+    environment: { POSTGRES_USER: demo, POSTGRES_PASSWORD: local-demo-only, POSTGRES_DB: platform }
+    tmpfs: ["/var/lib/postgresql"]
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "demo", "-d", "platform"], interval: 1s, retries: 60 }
+  rabbitmq:
+    image: rabbitmq:4.4.2-management-alpine
+    environment: { RABBITMQ_DEFAULT_USER: demo, RABBITMQ_DEFAULT_PASS: local-demo-only }
+    healthcheck: { test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"], interval: 2s, timeout: 10s, retries: 60 }
+  redis:
+    image: redis:8.12.2-alpine
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 1s, retries: 60 }
