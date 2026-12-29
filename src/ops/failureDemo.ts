@@ -71,13 +71,12 @@ export class FailureDemo {
       });
       await this.step(2, async () => {
         log('DEMO restarting RabbitMQ');
-        const started = Date.now();
         await control('rabbitmq', 'restart');
         await sleep(2000); // the watcher looks once per second, so first let it see that the broker is away
         await this.waitUntil(() => this.watcher.state.parts.rabbitmq?.up === true, 60);
-        const seconds = Math.round((Date.now() - started) / 1000);
+        const seconds = (this.watcher.brokerAwayMs / 1000).toFixed(1);
         await sleep(3000);
-        return `The broker was away for about ${seconds} s. New jobs waited in the outbox`;
+        return `The broker was away for ${seconds} s. New jobs waited in the outbox`;
       });
       await this.step(3, async () => {
         log('DEMO stopping api-1');

@@ -20,6 +20,8 @@ const SERVICES = ['gateway', 'api-1', 'api-2', 'worker-1', 'worker-2', 'worker-3
 /** Looks at every part once per second. A very small version of what Prometheus does. */
 export class SystemWatcher {
   state: SystemState = { parts: {}, traffic: [], queueDepth: null, outboxWaiting: null, projectorLag: null };
+  brokerAwayMs = 0; // how long RabbitMQ was away the last time
+  private brokerLostAt = 0;
   private channel: Channel | undefined;
   private redis: Redis;
   private lastCounters = new Map<string, number>();
@@ -33,8 +35,12 @@ export class SystemWatcher {
     await connectRabbit(async (connection) => {
       const channel = await connection.createChannel();
       channel.on('error', () => {});
-      channel.on('close', () => { this.channel = undefined; });
+      channel.on('close', () => {
+        this.channel = undefined;
+        this.brokerLostAt = Date.now();
+      });
       await channel.assertQueue(JOBS_QUEUE, JOBS_QUEUE_OPTIONS);
+      if (this.brokerLostAt) this.brokerAwayMs = Date.now() - this.brokerLostAt;
       this.channel = channel;
     });
     await this.look();

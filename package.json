@@ -13,7 +13,7 @@
     "logs": "docker compose logs -f --no-log-prefix gateway api-1 api-2 worker-1 worker-2 worker-3 projector ops",
     "stop": "docker compose down",
     "reset": "docker compose down -v",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && npm --prefix web run typecheck",
     "test:unit": "node --test \"tests/unit/*.test.ts\"",
     "test:integration": "node --test --test-concurrency=1 \"tests/integration/*.test.ts\"",
     "test": "docker compose -f docker-compose.test.yml run --build --rm tests"

@@ -17,6 +17,7 @@ USER node
 # Only for "npm test"
 FROM backend AS tests
 COPY tests tests
+COPY web/src web/src
 CMD ["sh", "-c", "npm run test:unit && npm run test:integration"]
 
 # Step 3: backend + web page

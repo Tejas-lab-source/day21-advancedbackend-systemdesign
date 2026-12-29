@@ -6,7 +6,7 @@
 import { config } from '../shared/config.ts';
 import { db, inTransaction, type Tx } from '../shared/db.ts';
 import { errorText, log } from '../shared/log.ts';
-import { modelSeconds } from '../shared/metrics.ts';
+import { modelSeconds, traffic } from '../shared/metrics.ts';
 import { jobEvent, queueJobEvent } from '../shared/outbox.ts';
 import { appendEvents, type Redis } from '../shared/redis.ts';
 import { traced } from '../shared/trace.ts';
@@ -90,7 +90,7 @@ async function callModel(job: Job, redis: Redis) {
     return await runModel(job.type, job.input, (progress, step) => {
       // Sent directly, not through the outbox. If one progress tick is lost, the next one fixes it.
       appendEvents(redis, [jobEvent(job, { kind: 'job.progress', progress, step, worker: config.service })])
-        .catch(() => {});
+        .then(() => traffic.inc({ from: config.service, to: 'redis' }), () => {});
     });
   } catch (error) {
     throw new JobFailed(errorText(error));
