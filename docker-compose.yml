@@ -1,0 +1,144 @@
+name: day21-ai-platform
+
+# Settings that every Node.js service shares.
+x-service: &service
+  build: .
+  image: day21-ai-platform
+  init: true # a tiny parent process, so signals work as on a normal machine
+  restart: "no" # a killed service stays down, so the demo can show it. A real system restarts it.
+  depends_on:
+    postgres: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  mem_limit: 256m
+  healthcheck:
+    test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+    interval: 5s
+    timeout: 3s
+    retries: 12
+    start_period: 30s
+    start_interval: 1s
+
+x-env: &env
+  DATABASE_URL: postgres://demo:${POSTGRES_PASSWORD:-local-demo-only}@postgres:5432/platform
+  RABBITMQ_URL: amqp://demo:${RABBITMQ_PASSWORD:-local-demo-only}@rabbitmq:5672
+  REDIS_URL: redis://redis:6379
+
+x-worker: &worker
+  <<: *service
+  command: ["node", "src/worker/main.ts"]
+  stop_grace_period: 12s # time to finish the current jobs
+  extra_hosts: ["host.docker.internal:host-gateway"] # lets Linux reach a model on your laptop, like Ollama
+
+x-worker-env: &worker-env
+  <<: *env
+  WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
+  MODEL_PROVIDER: ${MODEL_PROVIDER:-fake}
+  FAKE_MODEL_MS: ${FAKE_MODEL_MS:-2500}
+  MODEL_URL: ${MODEL_URL:-http://host.docker.internal:11434/v1}
+  MODEL_NAME: ${MODEL_NAME:-}
+  MODEL_API_KEY: ${MODEL_API_KEY:-}
+
+services:
+  gateway:
+    <<: *service
+    command: ["node", "src/gateway/main.ts"]
+    environment:
+      <<: *env
+      SERVICE_NAME: gateway
+      API_URLS: http://api-1:3000,http://api-2:3000
+      OPS_URL: http://ops:3000
+      RATE_LIMIT_PER_SECOND: ${RATE_LIMIT_PER_SECOND:-10}
+      RATE_LIMIT_BURST: ${RATE_LIMIT_BURST:-20}
+    ports: ["127.0.0.1:${PORT:-8021}:3000"] # the only door. 127.0.0.1 means: only from your own laptop
+
+  api-1:
+    <<: *service
+    command: ["node", "src/api/main.ts"]
+    environment: { <<: *env, SERVICE_NAME: api-1 }
+
+  api-2:
+    <<: *service
+    command: ["node", "src/api/main.ts"]
+    environment: { <<: *env, SERVICE_NAME: api-2 }
+
+  worker-1:
+    <<: *worker
+    environment: { <<: *worker-env, SERVICE_NAME: worker-1 }
+
+  worker-2:
+    <<: *worker
+    environment: { <<: *worker-env, SERVICE_NAME: worker-2 }
+
+  worker-3:
+    <<: *worker
+    environment: { <<: *worker-env, SERVICE_NAME: worker-3 }
+
+  projector:
+    <<: *service
+    command: ["node", "src/projector/main.ts"]
+    environment: { <<: *env, SERVICE_NAME: projector }
+
+  ops:
+    <<: *service
+    command: ["node", "src/ops/main.ts"]
+    user: root # needed to use the Docker socket
+    environment:
+      <<: *env
+      SERVICE_NAME: ops
+      GATEWAY_URL: http://gateway:3000
+      COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME:-day21-ai-platform}
+      DEMO_JOBS: ${DEMO_JOBS:-120}
+      DEMO_JOBS_PER_SECOND: ${DEMO_JOBS_PER_SECOND:-5}
+    volumes:
+      # Lets the chaos buttons stop real containers. For a laptop only. See README, "Known limits".
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-demo-only}
+      POSTGRES_DB: platform
+    volumes: ["postgres-data:/var/lib/postgresql"]
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "demo", "-d", "platform"]
+      interval: 5s
+      retries: 20
+      start_period: 60s
+      start_interval: 1s
+
+  rabbitmq:
+    image: rabbitmq:4.4.2-management-alpine
+    hostname: rabbitmq # RabbitMQ saves its data under this name, so it must not change
+    environment:
+      RABBITMQ_DEFAULT_USER: demo
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-local-demo-only}
+    volumes: ["rabbitmq-data:/var/lib/rabbitmq"]
+    mem_limit: 768m
+    ports: ["127.0.0.1:${RABBITMQ_UI_PORT:-15672}:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 90s
+      start_interval: 2s
+
+  redis:
+    image: redis:8.12.2-alpine
+    command: ["redis-server", "--appendonly", "yes"] # save to disk every second
+    volumes: ["redis-data:/data"]
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+      start_period: 30s
+      start_interval: 1s
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
+  redis-data:

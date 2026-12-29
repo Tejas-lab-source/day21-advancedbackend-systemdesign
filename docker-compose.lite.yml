@@ -1,0 +1,25 @@
+# The lite profile for an 8 GB laptop: one worker less, smaller memory limits.
+# docker compose -f docker-compose.yml -f docker-compose.lite.yml up --build -d --wait
+x-small: &small
+  mem_limit: 160m
+
+services:
+  gateway: *small
+  api-1: *small
+  api-2: *small
+  worker-1: *small
+  worker-2: *small
+  worker-3: !reset null
+  projector: *small
+  ops:
+    <<: *small
+    environment:
+      DEMO_JOBS: ${DEMO_JOBS:-80}
+      DEMO_JOBS_PER_SECOND: ${DEMO_JOBS_PER_SECOND:-4}
+  postgres:
+    mem_limit: 256m
+    command: ["postgres", "-c", "shared_buffers=64MB"]
+  rabbitmq:
+    mem_limit: 512m
+  redis:
+    mem_limit: 128m
