@@ -14,7 +14,7 @@ const GROUP = 'analytics';
 await prepareDatabase();
 const redis = createRedis();
 await redis.connect();
-const reader = redis.duplicate();
+const reader = createRedis(); // a blocking read needs its own connection
 await reader.connect();
 
 async function readForever() {

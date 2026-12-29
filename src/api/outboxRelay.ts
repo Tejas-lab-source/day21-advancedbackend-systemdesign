@@ -62,7 +62,7 @@ async function loop(target: string, relay: () => Promise<number>) {
       }
       if (sent === 0) await sleep(100);
     } catch (error) {
-      if (!failing) log(`outbox: cannot reach ${target} (${errorText(error)}). Messages wait safely in PostgreSQL`);
+      if (!failing) log(`outbox: sending to ${target} is paused (${errorText(error)}). Messages wait safely in PostgreSQL`);
       failing = true;
       await sleep(500);
     }

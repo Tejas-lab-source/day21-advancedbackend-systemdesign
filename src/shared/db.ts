@@ -4,8 +4,10 @@ import { config } from './config.ts';
 import { errorText, log } from './log.ts';
 
 export const db = new pg.Pool({ connectionString: config.databaseUrl, max: 10 });
-// Without this listener, a database restart would crash the process.
+// Without these two listeners, a database restart would crash the process.
+// The first is for connections that are resting, the second for connections in use (there the query fails too).
 db.on('error', (error) => log(`database connection lost: ${errorText(error)}`));
+db.on('connect', (client) => { client.on('error', () => {}); });
 
 export type Tx = pg.PoolClient;
 

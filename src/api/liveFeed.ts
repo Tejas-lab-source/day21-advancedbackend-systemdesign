@@ -1,7 +1,7 @@
 import type { ServerResponse } from 'node:http';
 import { errorText, log, sleep } from '../shared/log.ts';
 import { traffic } from '../shared/metrics.ts';
-import { EVENTS_STREAM, readEntries, type Redis } from '../shared/redis.ts';
+import { createRedis, EVENTS_STREAM, readEntries, type Redis } from '../shared/redis.ts';
 import type { JobEvent } from '../shared/types.ts';
 
 type Client = { userId: string; response: ServerResponse; lastId: string; waiting: Entry[] | null };
@@ -11,12 +11,11 @@ type Entry = { id: string; event: JobEvent };
 export class LiveFeed {
   private clients = new Set<Client>();
   private redis: Redis;
-  private reader: Redis;
+  private reader = createRedis(); // a blocking read needs its own connection
   private closed = false;
 
   constructor(redis: Redis) {
     this.redis = redis;
-    this.reader = redis.duplicate() as Redis; // a blocking read needs its own connection
   }
 
   async start() {

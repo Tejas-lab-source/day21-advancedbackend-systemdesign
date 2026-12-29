@@ -1,0 +1,37 @@
+name: tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-and-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: npm ci && npm --prefix web ci
+      - run: npm run typecheck
+      # Real PostgreSQL, RabbitMQ and Redis in Docker
+      - run: npm test
+
+  failure-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: docker compose up --build -d --wait
+      # Kills a worker, restarts RabbitMQ, stops an API, then checks every job. Fails if one check fails.
+      - run: node scripts/demo.ts
+      - name: Logs, if something went wrong
+        if: failure()
+        run: docker compose logs --no-log-prefix

@@ -11,7 +11,7 @@ import { isAllowed } from '../../src/gateway/rateLimit.ts';
 import { checkJobs } from '../../src/ops/check.ts';
 import { countEvent } from '../../src/projector/project.ts';
 import { config } from '../../src/shared/config.ts';
-import { db } from '../../src/shared/db.ts';
+import { db, inTransaction } from '../../src/shared/db.ts';
 import { sleep } from '../../src/shared/log.ts';
 import { jobEvent } from '../../src/shared/outbox.ts';
 import { JOBS_QUEUE, JobPublisher } from '../../src/shared/rabbit.ts';
@@ -52,6 +52,11 @@ test('outbox: a broken broker loses nothing, and two relays never take the same 
   await Promise.all([relay(), relay()]);
   await relay();
   assert.deepEqual(sent.sort(), jobs.map((job) => job.id).sort());
+});
+
+test('a database connection that breaks in the middle does not crash the service', async () => {
+  await assert.rejects(inTransaction((tx) => tx.query('select pg_terminate_backend(pg_backend_pid())')));
+  assert.equal((await db.query('select 1 as one')).rows[0].one, 1);
 });
 
 test('a published job is really in RabbitMQ', async () => {
