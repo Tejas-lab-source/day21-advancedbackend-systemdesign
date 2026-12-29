@@ -64,7 +64,9 @@ export class SystemWatcher {
     await Promise.all(SERVICES
       .filter((service) => containers.some((one) => one.service === service)) // the lite profile has fewer workers
       .map(async (service) => {
-        const metrics = await readMetrics(service);
+        // Do not ask a stopped container. Looking up its name can hang for seconds.
+        const isRunning = containers.some((one) => one.service === service && one.running);
+        const metrics = isRunning ? await readMetrics(service) : null;
         parts[service] = { up: metrics !== null };
         if (!metrics) return;
         if (service.startsWith('worker')) parts[service].inFlight = sumOf(metrics, 'final_jobs_in_flight');

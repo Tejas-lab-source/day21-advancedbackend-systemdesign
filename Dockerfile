@@ -12,6 +12,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY src src
+# Node.js looks up host names with these threads (default 4). When some services are down, such a question
+# can hang for seconds. More threads keep the others working.
+ENV UV_THREADPOOL_SIZE=16
 USER node
 
 # Only for "npm test"

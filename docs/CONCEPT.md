@@ -292,7 +292,7 @@ A **single point of failure** is a part with no second copy.
 - **"A saga is a rollback."** A rollback removes changes as if they never happened. A saga does a new step that repairs, and others may see the time in between.
 - **"A lock is enough to stop two workers."** Locks end after a time. A slow worker may wake up later and still write. Fencing stops that.
 - **"Microservices make it fast."** They add network calls. They help you scale and fail in parts.
-- **"It recovers."** Not if you never tested it. My first version crashed when PostgreSQL restarted. The test found it, not the design.
+- **"It recovers."** Not if you never tested it. The first version of this project crashed when PostgreSQL restarted. Later, on GitHub's machines, asking for the address of the stopped `api-1` took many seconds, and that also blocked the healthy `api-2`. Tests found both problems, not the design.
 
 ## 10. Interview questions
 

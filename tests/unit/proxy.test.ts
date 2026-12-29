@@ -19,8 +19,8 @@ test('if one API is dead, the request goes to the other one, with the same heade
     response.end(`key=${request.headers['idempotency-key']} user=${request.headers['x-user-id']}`);
   }).listen(0);
   const pool = new UpstreamPool([
-    'http://localhost:9', // nothing listens here
-    `http://localhost:${(alive.address() as AddressInfo).port}`,
+    'http://127.0.0.1:9', // nothing listens here
+    `http://127.0.0.1:${(alive.address() as AddressInfo).port}`,
   ]);
   const gateway = createServer();
   gateway.all('/api/*', (request, reply) =>
@@ -41,7 +41,7 @@ test('if one API is dead, the request goes to the other one, with the same heade
 
 test('if every API is dead, the client gets 503', async () => {
   const gateway = createServer();
-  gateway.all('/api/*', (request, reply) => forward(new UpstreamPool(['http://localhost:9']), request, reply, {}));
+  gateway.all('/api/*', (request, reply) => forward(new UpstreamPool(['http://127.0.0.1:9']), request, reply, {}));
   const address = await gateway.listen({ port: 0 });
   try {
     assert.equal((await fetch(`${address}/api/jobs`)).status, 503);
