@@ -16,7 +16,7 @@ services:
       rabbitmq: { condition: service_healthy }
       redis: { condition: service_healthy }
 
-  # No volumes: every run starts with empty data.
+  # No volumes: "docker compose -f docker-compose.test.yml down" removes all test data.
   postgres:
     image: postgres:18.7-alpine
     environment: { POSTGRES_USER: demo, POSTGRES_PASSWORD: local-demo-only, POSTGRES_DB: platform }

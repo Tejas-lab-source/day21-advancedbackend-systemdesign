@@ -130,6 +130,7 @@ test('the final check passes for good jobs and finds each kind of damage', async
 
   await db.query('update users set credits = credits + 1 where id = $1', [user]);
   assert.ok((await failedLines()).includes('Every user balance matches the ledger'));
+  await db.query('update users set credits = credits - 1 where id = $1', [user]); // repair it for the next run
   await db.query(`update jobs set status = 'failed', result = null where id = $1`, [job.id]);
   assert.ok((await failedLines()).includes('Failed jobs: credits refunded'));
 });
